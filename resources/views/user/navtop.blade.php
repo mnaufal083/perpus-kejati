@@ -16,7 +16,7 @@
         .top-page {
             margin: 0;
             padding: 0 0 220px 0;
-            background-image: linear-gradient(180deg, rgba(20, 33, 61, 0.78) 0%, rgba(20, 33, 61, 0.55) 45%, rgba(20, 33, 61, 0.92) 100%), url(images/FotoDepanKejatiJateng.jpg);
+            background-image: linear-gradient(180deg, rgba(20, 33, 61, 0.78) 0%, rgba(20, 33, 61, 0.55) 45%, rgba(20, 33, 61, 0.92) 100%), url(/images/FotoDepanKejatiJateng.jpg);
             background-size: cover;
             background-position: center;
             position: relative;
@@ -1009,7 +1009,7 @@
             <div class="navbar-row">
                 <div>
                     <a href='/mainpage'>
-                        <img class="brand-logo" src="images/logo-kejati.png" alt="Logo Kejati Jawa Tengah">
+                        <img class="brand-logo" src="/images/logo-kejati.png" alt="Logo Kejati Jawa Tengah">
                     </a>
                 </div>
                 <div class="top-right-contents">
@@ -1050,14 +1050,14 @@
         <div class="footer-content">
             <div class="footer-top-row">
                 <div class="footer-brand">
-                    <img src="images/logo-kejati-footer.png" alt="Logo Kejaksaan Tinggi Jawa Tengah">
+                    <img src="/images/logo-kejati-footer.png" alt="Logo Kejaksaan Tinggi Jawa Tengah">
                     <span class="footer-org-name">Kejaksaan Tinggi Jawa Tengah</span>
                 </div>
                 <div class="footer-social">
-                    <a href="https://www.facebook.com/KejatiJateng/" target="_blank" aria-label="Facebook"><img src="images/Facebook.png" alt="Facebook"></a>
-                    <a href="https://mobile.twitter.com/kejati_jateng" target="_blank" aria-label="Twitter"><img src="images/Twitter.png" alt="Twitter"></a>
-                    <a href='https://www.instagram.com/kejatijateng' target="_blank" aria-label="Instagram"><img src="images/Instagram.png" alt="Instagram"></a>
-                    <a href='https://youtube.com/@kejaksaantinggijawatengah2021' target="_blank" aria-label="Youtube"><img src="images/Youtube.png" alt="Youtube"></a>
+                    <a href="https://www.facebook.com/KejatiJateng/" target="_blank" aria-label="Facebook"><img src="/images/Facebook.png" alt="Facebook"></a>
+                    <a href="https://mobile.twitter.com/kejati_jateng" target="_blank" aria-label="Twitter"><img src="/images/Twitter.png" alt="Twitter"></a>
+                    <a href='https://www.instagram.com/kejatijateng' target="_blank" aria-label="Instagram"><img src="/images/Instagram.png" alt="Instagram"></a>
+                    <a href='https://youtube.com/@kejaksaantinggijawatengah2021' target="_blank" aria-label="Youtube"><img src="/images/Youtube.png" alt="Youtube"></a>
                 </div>
             </div>
 
@@ -1113,7 +1113,6 @@
     <script>
         document.getElementById("btn-delete-storage").addEventListener("click", function(){
             localStorage.removeItem("selected_ids");
-            location.reload();
         });
     </script>
 

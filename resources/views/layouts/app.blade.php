@@ -185,7 +185,7 @@
 <body>
     <nav class="auth-nav">
         <a href="{{ url('/') }}">
-            <img src="images/logo-kejati.png" alt="Logo Kejati Jawa Tengah">
+            <img src="/images/logo-kejati.png" alt="Logo Kejati Jawa Tengah">
         </a>
 
         <div class="auth-nav-links">

@@ -19,7 +19,7 @@ return new class extends Migration
             $table->string('nip');
             $table->string('email');
             $table->string('telepon');
-            $table->date('tanggal_pinjam');
+            $table->dateTime('tanggal_pinjam');
             $table->date('tanggal_pengembalian');
             $table->string('status')->default('borrowed');
             $table->unsignedBigInteger('buku_id')->nullable();

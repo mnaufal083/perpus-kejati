@@ -105,7 +105,7 @@
         <form action="{{url('/mainpage')}}" method="get" class="display-flex-between">
             <label for="pagination">Menampilkan</label>
             <select name="pagination" id="pagination" onchange="this.form.submit()">
-                <option selected>{{ $datas->count() }}</option>
+                <option selected>{{ $datas->perPage() }}</option>
                 <option value="10">10</option>
                 <option value="20">20</option>
                 <option value="50">50</option>
@@ -131,7 +131,7 @@
             </thead>
             <tbody>
                 @php
-                $nomor = $datas->currentPage() * $datas->count() - $datas->count() + 1;
+                $nomor = $datas->currentPage() * $datas->perPage() - $datas->perPage() + 1;
                 @endphp
                 @foreach ($datas as $data)
                 <tr>
@@ -257,7 +257,6 @@
 <script>
     function bebasku() {
             localStorage.removeItem("selected_ids");
-            location.reload();
         };
 </script>
 @endsection

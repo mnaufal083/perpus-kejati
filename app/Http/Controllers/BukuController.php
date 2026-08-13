@@ -46,7 +46,7 @@ class BukuController extends Controller
             ->pluck('jenis_buku');
 
         $buku_terbaru = Buku::where('jumlah', '>', 0)
-            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
             ->limit(4)
             ->get();
 
@@ -133,7 +133,7 @@ class BukuController extends Controller
 
         ]);
 
-        DB::insert('INSERT INTO buku(judul_buku, no_rak, nama_pengarang, penerbit, tahun_terbit, jumlah, jenis_buku, no_klasifikasi) VALUES (:judul_buku, :no_rak, :nama_pengarang, :penerbit, :tahun_terbit, :jumlah, :jenis_buku, :no_klasifikasi)',
+        DB::insert('INSERT INTO buku(judul_buku, no_rak, nama_pengarang, penerbit, tahun_terbit, jumlah, jenis_buku, no_klasifikasi, created_at, updated_at) VALUES (:judul_buku, :no_rak, :nama_pengarang, :penerbit, :tahun_terbit, :jumlah, :jenis_buku, :no_klasifikasi, :created_at, :updated_at)',
         [
             'judul_buku' => $request->judul_buku,
             'no_rak' => $request->no_rak,
@@ -143,6 +143,8 @@ class BukuController extends Controller
             'jumlah' => $request->jumlah,
             'jenis_buku' => $request->jenis_buku,
             'no_klasifikasi' => $request->no_klasifikasi,
+            'created_at' => now(),
+            'updated_at' => now(),
             ]
         );
         return redirect()->route('create_buku')->with('success', 'Data buku berhasil disimpan');

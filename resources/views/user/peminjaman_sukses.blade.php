@@ -30,6 +30,10 @@
                 <p>{{ $peminjamans->first()->telepon }}</p>
             </div>
             <div>
+                <span class="sukses-label">Tanggal &amp; Jam Peminjaman</span>
+                <p>{{ \Carbon\Carbon::parse($peminjamans->first()->tanggal_pinjam)->translatedFormat('d M Y, H:i') }} WIB</p>
+            </div>
+            <div>
                 <span class="sukses-label">Batas Kembali</span>
                 <p>{{ \Carbon\Carbon::parse($peminjamans->first()->tanggal_pengembalian)->translatedFormat('d M Y') }}</p>
             </div>

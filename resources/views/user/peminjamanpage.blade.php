@@ -57,7 +57,7 @@
         <form action="{{ url('/peminjamanpage') }}" method="get" class="display-flex-between">
             <label for="pagination">Menampilkan</label>
             <select name="pagination" id="pagination" onchange="this.form.submit()">
-                <option selected>{{ $datas->count() }}</option>
+                <option selected>{{ $datas->perPage() }}</option>
                 <option value="10">10</option>
                 <option value="20">20</option>
                 <option value="50">50</option>
@@ -84,7 +84,7 @@
             </thead>
             <tbody>
                 @php
-                $nomor = $datas->currentPage() * $datas->count() - $datas->count() + 1;
+                $nomor = $datas->currentPage() * $datas->perPage() - $datas->perPage() + 1;
                 @endphp
                 @foreach ($datas as $data)
                 <tr>
@@ -307,35 +307,21 @@
 </script>
 
 <script>
-    function saveToLocalStorage(id) {
-        let selectedIds = JSON.parse(localStorage.getItem('selected_ids')) || [];
-        if (event.target.checked) {
-            selectedIds.push(id);
-        } else {
-            selectedIds = selectedIds.filter(selectedId => selectedId !== id);
-        }
-        localStorage.setItem('selected_ids', JSON.stringify(selectedIds));
-        location.reload();
+    function getSelectedIds() {
+        return JSON.parse(localStorage.getItem('selected_ids')) || [];
     }
 
-    let selectedIds = JSON.parse(localStorage.getItem('selected_ids'));
-    let input = document.getElementById("idBuku");
-    if (selectedIds) {
-        selectedIds.forEach(id => {
-            input.value += id + ' ';
-            let element = document.querySelector(`input[value="${id}"]`);
-            if (element) {
-                element.checked = true;
-            }
-        });
+    function syncHiddenInput() {
+        const input = document.getElementById("idBuku");
+        if (input) input.value = getSelectedIds().join(' ');
     }
 
-    // Update ringkasan jumlah buku yang sudah dipilih (berlaku lintas halaman/pagination)
-    (function updateSelectedSummary() {
+    function updateSelectedSummary() {
         const summaryText = document.getElementById('selected-summary-text');
         const summaryBox = document.getElementById('selected-summary');
         if (!summaryText) return;
-        const count = selectedIds ? selectedIds.length : 0;
+        const selectedIds = getSelectedIds();
+        const count = selectedIds.length;
         if (count === 0) {
             summaryText.textContent = 'Belum ada buku yang dipilih. Centang buku di tabel atas untuk mulai meminjam.';
             summaryBox.classList.remove('has-selection');
@@ -351,7 +337,7 @@
                     }
                 }
             });
-            let text = count + (count === 1 ? ' buku dipilih' : ' buku dipilih');
+            let text = count + ' buku dipilih';
             if (titles.length) {
                 text += ': ' + titles.join(', ');
                 if (titles.length < count) text += `, +${count - titles.length} lainnya`;
@@ -359,7 +345,30 @@
             summaryText.textContent = text;
             summaryBox.classList.add('has-selection');
         }
-    })();
+    }
+
+    // Klik checkbox: simpan pilihan & update tampilan secara instan, TANPA reload halaman
+    function saveToLocalStorage(id) {
+        let selectedIds = getSelectedIds();
+        if (event.target.checked) {
+            selectedIds.push(id);
+        } else {
+            selectedIds = selectedIds.filter(selectedId => selectedId !== id);
+        }
+        localStorage.setItem('selected_ids', JSON.stringify(selectedIds));
+        syncHiddenInput();
+        updateSelectedSummary();
+    }
+
+    // Saat halaman dimuat: pulihkan checkbox yang sudah dipilih sebelumnya (misal habis pindah halaman/pagination)
+    document.addEventListener('DOMContentLoaded', function () {
+        getSelectedIds().forEach(id => {
+            const el = document.querySelector(`input[value="${id}"]`);
+            if (el) el.checked = true;
+        });
+        syncHiddenInput();
+        updateSelectedSummary();
+    });
 </script>
 
 <script>

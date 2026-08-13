@@ -86,7 +86,14 @@ class PeminjamanController extends Controller
 
         $peminjaman = $peminjamans->first();
 
-        $pdf = Pdf::loadView('user.invoicepage', compact('peminjaman', 'peminjamans'))
+        // Sisipkan logo sebagai base64 supaya pasti tampil di PDF (path file kadang tidak terbaca dompdf)
+        $logoPath = public_path('images/logo-kejati-footer.png');
+        $logoBase64 = null;
+        if (file_exists($logoPath)) {
+            $logoBase64 = 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath));
+        }
+
+        $pdf = Pdf::loadView('user.invoicepage', compact('peminjaman', 'peminjamans', 'logoBase64'))
             ->setOptions(['defaultFont' => 'Poppins']);
         return $pdf->stream('invoice-peminjaman.pdf');
     }

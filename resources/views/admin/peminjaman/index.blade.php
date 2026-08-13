@@ -30,7 +30,10 @@
                             <td class="text-center">{{ $nomor++ }}</td>
                             <td>{{ $p->nama }}</td>
                             <td>{{ $p->judul }}{{ " / " }}{{ $p->rak }}</td>
-                            <td class="text-center">{{ \Carbon\Carbon::parse($p->tanggal_pinjam)->format('d M Y') }}</td>
+                            <td class="text-center">
+                                {{ \Carbon\Carbon::parse($p->tanggal_pinjam)->format('d M Y') }}
+                                <span style="display:block; font-size:11px; color:var(--text-muted);">({{ \Carbon\Carbon::parse($p->tanggal_pinjam)->format('H:i') }} WIB)</span>
+                            </td>
                             <td class="text-center">{{ \Carbon\Carbon::parse($p->tanggal_pengembalian)->format('d M Y') }}</td>
                             <td class="text-center">{{ $p->telepon }}</td>
                             <td class="text-center">
