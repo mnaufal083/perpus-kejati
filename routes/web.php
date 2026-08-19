@@ -48,6 +48,7 @@ Route::middleware(['auth'])->group(function(){
     // Routing untuk crud peminjaman - sisi admin
     Route::get('/data_peminjaman', [PeminjamanController::class, 'data_peminjaman'])->name('data_peminjaman');
     Route::patch('update_pengembalian/{id}', [PeminjamanController::class, 'update_pengembalian'])->name('update_pengembalian');
+    Route::patch('update_pengembalian_batch/{kode}', [PeminjamanController::class, 'update_pengembalian_batch'])->name('update_pengembalian_batch');
     Route::get('edit_peminjaman/{id}', [PeminjamanController::class, 'edit_peminjaman'])->name('edit_peminjaman');
     Route::post('update_peminjaman/{id}', [PeminjamanController::class, 'update_peminjaman'])->name('update_peminjaman');
     Route::post('delete_peminjaman/{id}', [PeminjamanController::class, 'delete_peminjaman'])->name('delete_peminjaman');

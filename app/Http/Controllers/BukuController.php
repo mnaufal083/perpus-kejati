@@ -94,8 +94,22 @@ class BukuController extends Controller
         return view('user.peminjamanpage', ['datas'=> $datas]);
     }
 
-    public function indexBuku(){
-        $books = Buku::all();
+    public function indexBuku(Request $request){
+        $query = Buku::query();
+
+        if ($request->filled('cari')) {
+            $cari = $request->cari;
+            $query->where(function ($q) use ($cari) {
+                $q->where('judul_buku', 'like', "%{$cari}%")
+                  ->orWhere('nama_pengarang', 'like', "%{$cari}%")
+                  ->orWhere('no_rak', 'like', "%{$cari}%")
+                  ->orWhere('penerbit', 'like', "%{$cari}%");
+            });
+        }
+
+        $page = $request->pagination ?: 25;
+        $books = $query->orderBy('id', 'desc')->paginate($page)->withQueryString();
+
         return view('admin.buku.index', ['books' => $books]);
     }
 

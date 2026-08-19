@@ -202,6 +202,79 @@
         .status-badge-kembali { background: #E4F3E8; color: #1F6D2C; }
         .status-badge-diperpanjang { background: #E4ECFB; color: #2C4E9E; }
 
+        /* ===== Admin search & pagination (server-side, buku listing) ===== */
+        .admin-search-row {
+            display: flex;
+            gap: 10px;
+            margin: 18px 0 14px 0;
+        }
+
+        .admin-search-input {
+            flex: 1;
+            max-width: 420px;
+            border: 1.5px solid var(--line);
+            border-radius: var(--radius-sm);
+            padding: 8px 14px;
+            font-size: 13.5px;
+        }
+
+        .admin-search-input:focus {
+            outline: none;
+            border-color: var(--gold);
+        }
+
+        .admin-table-toolbar {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 12px;
+        }
+
+        .admin-page-size-select {
+            border: 1.5px solid var(--line);
+            border-radius: var(--radius-sm);
+            padding: 4px 10px;
+            font-size: 13.5px;
+        }
+
+        .admin-pagination-wrap {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 16px;
+        }
+
+        .admin-pagination-wrap .pagination {
+            margin: 0;
+        }
+
+        .admin-pagination-wrap .page-link {
+            border: 1.5px solid var(--line) !important;
+            border-radius: 999px !important;
+            margin-left: 6px;
+            padding: 6px 14px !important;
+            font-size: 13px !important;
+            color: var(--text) !important;
+            background: #fff !important;
+            box-shadow: none !important;
+        }
+
+        .admin-pagination-wrap .page-item.disabled .page-link {
+            color: #C7C2B6 !important;
+            border-color: var(--line) !important;
+            background: var(--paper) !important;
+        }
+
+        .admin-pagination-wrap .page-item:not(.disabled):not(.active) .page-link:hover {
+            background: var(--paper) !important;
+            border-color: var(--gold) !important;
+            color: var(--ink) !important;
+        }
+
+        .admin-pagination-wrap .page-item.active .page-link {
+            background: var(--gold) !important;
+            border-color: var(--gold) !important;
+            color: #fff !important;
+        }
+
         .admin-row-actions {
             display: flex;
             gap: 6px;

@@ -1,12 +1,37 @@
 @extends('admin.layouts.main')
 @section('container')
-<!-- DataTales Example -->
+<!-- Koleksi Buku -->
 <div id="content">
     <div class="card mb-4">
         <div class="card-body">
             <h3 class="title">Koleksi <span class="teks-ungu">Buku</span></h3>
+
+            <form action="{{ route('data_buku') }}" method="GET" class="admin-search-row">
+                <input type="text" name="cari" value="{{ request('cari') }}" class="admin-search-input"
+                    placeholder="Cari judul, pengarang, no rak, atau penerbit...">
+                <button type="submit" class="btn btn-primary">Cari</button>
+                @if (request('cari'))
+                <a href="{{ route('data_buku') }}" class="btn btn-secondary">Reset</a>
+                @endif
+            </form>
+
+            <div class="admin-table-toolbar">
+                <form action="{{ route('data_buku') }}" method="GET" class="d-flex align-items-center" style="gap: 6px;">
+                    @if (request('cari'))
+                    <input type="hidden" name="cari" value="{{ request('cari') }}">
+                    @endif
+                    <label for="pagination" style="margin:0; font-size:13.5px; color:var(--text-muted);">Tampilkan</label>
+                    <select name="pagination" id="pagination" class="admin-page-size-select" onchange="this.form.submit()">
+                        <option value="25" {{ $books->perPage() == 25 ? 'selected' : '' }}>25</option>
+                        <option value="50" {{ $books->perPage() == 50 ? 'selected' : '' }}>50</option>
+                        <option value="100" {{ $books->perPage() == 100 ? 'selected' : '' }}>100</option>
+                    </select>
+                    <span style="font-size:13.5px; color:var(--text-muted);">data &middot; Total {{ $books->total() }} buku</span>
+                </form>
+            </div>
+
             <div class="table-responsive">
-                <table id="table" class="table table-striped" style="width:100%" cellspacing="0">
+                <table class="table table-striped" style="width:100%" cellspacing="0">
                     <thead>
                         <tr>
                             <th class="text-center">No</th>
@@ -23,9 +48,9 @@
                     </thead>
                     <tbody>
                         @php
-                        $nomor = 1;
+                        $nomor = $books->currentPage() * $books->perPage() - $books->perPage() + 1;
                         @endphp
-                        @foreach ($books as $book)
+                        @forelse ($books as $book)
                         <tr>
                             <td class="text-center">{{ $nomor++ }}</td>
                             <td>{{ $book->judul_buku }}</td>
@@ -74,9 +99,19 @@
 
                             </td>
                         </tr>
-                        @endforeach
+                        @empty
+                        <tr>
+                            <td colspan="10" class="text-center" style="padding: 26px; color: var(--text-muted);">
+                                Tidak ada buku yang cocok dengan pencarian.
+                            </td>
+                        </tr>
+                        @endforelse
                     </tbody>
                 </table>
+            </div>
+
+            <div class="admin-pagination-wrap">
+                {{ $books->links('pagination::bootstrap-5') }}
             </div>
         </div>
     </div>
@@ -87,22 +122,4 @@
         toastr.success("{{ Session::get('success') }}")
     @endif
 </script>
-{{-- <script>
-    $(document).ready(function() {
-        $('#buku-table').DataTable({
-            processing: true,
-            serverSide: true,
-            ajax: "{{ route('book.data') }}",
-            columns: [
-                { data: 'judul_buku', name: 'judul_buku' },
-                { data: 'no_rak', name: 'no_rak' },
-                { data: 'nama_pengarang', name: 'nama_pengarang' },
-                { data: 'penerbit', name: 'penerbit' },
-                { data: 'tahun_terbit', name: 'tahun_terbit' },
-                { data: 'jenis_buku', name: 'jenis_buku' },
-                // { data: 'action', name: 'action', orderable: false, searchable: false}
-            ]
-        });
-    });
-</script> --}}
 @endsection

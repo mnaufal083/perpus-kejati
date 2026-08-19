@@ -26,16 +26,23 @@ class PeminjamanController extends Controller
         // Konversi input string ke array
         $buku_ids = array_filter(explode(" ", trim($request->buku_id)));
 
+        // Kode transaksi yang sama untuk semua buku dalam 1 kali pengajuan peminjaman,
+        // supaya bisa dikelompokkan jadi 1 baris di Dashboard admin
+        $kode_peminjaman = 'PMJ-' . now()->format('YmdHis') . '-' . strtoupper(substr(uniqid(), -4));
+        $waktu_pinjam = now();
+        $batas_kembali = now()->addDays(14);
+
         // store data, kurangi stok buku, kumpulkan id peminjaman yang baru dibuat
         $peminjaman_ids = [];
         foreach ($buku_ids as $buku_id) {
             $peminjaman = new Peminjaman();
+            $peminjaman->kode_peminjaman = $kode_peminjaman;
             $peminjaman->nama = $data['nama'];
             $peminjaman->nip = $data['nip'];
             $peminjaman->email = $data['email'];
             $peminjaman->telepon = $data['telepon'];
-            $peminjaman->tanggal_pinjam = now();
-            $peminjaman->tanggal_pengembalian = now()->addDays(14);
+            $peminjaman->tanggal_pinjam = $waktu_pinjam;
+            $peminjaman->tanggal_pengembalian = $batas_kembali;
             $peminjaman->buku_id = intval($buku_id);
             $peminjaman->save();
 
@@ -95,7 +102,14 @@ class PeminjamanController extends Controller
 
         $pdf = Pdf::loadView('user.invoicepage', compact('peminjaman', 'peminjamans', 'logoBase64'))
             ->setOptions(['defaultFont' => 'Poppins']);
-        return $pdf->stream('invoice-peminjaman.pdf');
+
+        // Nama file lebih deskriptif: Invoice-Peminjaman-<Nama>-<Tanggal>.pdf
+        $namaFile = 'Invoice-Peminjaman-'
+            . \Illuminate\Support\Str::slug($peminjaman->nama, '-')
+            . '-' . \Carbon\Carbon::parse($peminjaman->tanggal_pinjam)->format('d-M-Y')
+            . '.pdf';
+
+        return $pdf->stream($namaFile);
     }
 
     // Show data ke tabel peminjaman
@@ -105,8 +119,47 @@ class PeminjamanController extends Controller
             ->select('peminjaman.*', 'buku.judul_buku as judul', 'buku.no_rak as rak')
             ->orderBy('id', 'DESC')
             ->get();
-        // dd($peminjaman);
-        return view('admin.peminjaman.index', ['peminjaman' => $peminjaman], );
+
+        // Kelompokkan per transaksi (kode_peminjaman). Data lama sebelum fitur ini
+        // ada (kode_peminjaman kosong) dikelompokkan per baris masing-masing supaya
+        // tetap tampil normal, tidak tertumpuk jadi satu.
+        $grouped = $peminjaman->groupBy(function ($item) {
+            return $item->kode_peminjaman ?: 'legacy-' . $item->id;
+        });
+
+        return view('admin.peminjaman.index', ['grouped' => $grouped]);
+    }
+
+    // Kembalikan semua buku dalam 1 transaksi peminjaman sekaligus
+    public function update_pengembalian_batch($kode){
+        $items = Peminjaman::where('kode_peminjaman', $kode)->get();
+
+        if ($items->isEmpty()) {
+            return redirect()->route('data_peminjaman')->with('error', 'Data peminjaman tidak ditemukan');
+        }
+
+        $sudahDikembalikanSemua = true;
+        foreach ($items as $peminjaman) {
+            if ($peminjaman->status == 'Kembali') {
+                continue;
+            }
+            $sudahDikembalikanSemua = false;
+
+            $buku = Buku::find($peminjaman->buku_id);
+            if ($buku) {
+                $buku->jumlah += 1;
+                $buku->save();
+            }
+
+            $peminjaman->status = 'Kembali';
+            $peminjaman->save();
+        }
+
+        if ($sudahDikembalikanSemua) {
+            return redirect()->route('data_peminjaman')->with('error', 'Semua buku pada transaksi ini sudah dikembalikan sebelumnya');
+        }
+
+        return redirect()->route('data_peminjaman')->with('success', 'Semua buku pada transaksi ini telah berhasil dikembalikan');
     }
 
     public function update_pengembalian($id){
