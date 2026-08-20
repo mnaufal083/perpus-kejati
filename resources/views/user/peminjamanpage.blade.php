@@ -9,199 +9,51 @@
 <div class="search-card-wrap compact">
     <div class="search-card">
         <h3 class="text-pencarian">PENCARIAN</h3>
-        <form id="selectform" action="{{ route('peminjamanpage') }}" method="GET">
-            <div class="search-fields" id="selectform">
-                <div class="searches">
-                    <h5 class="search-text">Judul Buku</h5>
-                    <input class="search-field" id="judul-buku" name="judul_buku" type="text"
-                        value="{{ request('judul_buku') }}" placeholder="Judul Buku">
-                </div>
-                <div class="searches">
-                    <h5 class="search-text">Pengarang</h5>
-                    <input class="search-field" id="pengarang-buku" name="nama_pengarang" type="text"
-                        value="{{ request('nama_pengarang') }}" placeholder="Pengarang">
-                </div>
-                <div class="searches">
-                    <h5 class="search-text">Penerbit</h5>
-                    <input class="search-field" id="penerbit-buku" name="penerbit" type="text"
-                        value="{{ request('penerbit') }}" placeholder="Penerbit">
-                </div>
-                <div class="searches">
-                    <h5 class="search-text">Tahun Terbit</h5>
-                    <input class="search-field" id="tahun-buku" name="tahun_terbit" type="text"
-                        value="{{ request('tahun_terbit') }}" placeholder="Tahun Terbit">
-                </div>
-                <div class="searches">
-                    <h5 class="search-text">Jenis Buku</h5>
-                    <input class="search-field" id="jenis-buku" name="jenis_buku" type="text"
-                        value="{{ request('jenis_buku') }}" placeholder="Jenis Buku">
+        <form id="selectform" action="{{ route('peminjamanpage') }}" method="GET" data-live-search-form>
+            <div class="search-fields search-fields-single">
+                <div class="searches searches-full">
+                    <h5 class="search-text">Cari Buku</h5>
+                    <div class="search-field-icon-wrap">
+                        <span class="material-symbols-outlined search-field-icon">search</span>
+                        <input class="search-field search-field-lg" id="keyword-buku" name="q" type="text"
+                            value="{{ request('q') }}" autocomplete="off"
+                            placeholder="Ketik judul, pengarang, penerbit, jenis buku, atau nomor rak...">
+                        <span class="search-field-spinner" id="search-spinner" hidden></span>
+                    </div>
                 </div>
             </div>
+            @foreach ((array) request('kategori', []) as $k)
+                <input type="hidden" name="kategori[]" value="{{ $k }}">
+            @endforeach
             <div class="search-buttons">
-                <button href="#" class="search-button" id="search-button-reset" onclick="document.getElementById('selectform').reset();
-         document.getElementById('judul-buku').value = null;
-         document.getElementById('pengarang-buku').value = null;
-         document.getElementById('penerbit-buku').value = null;
-         document.getElementById('tahun-buku').value = null;
-         document.getElementById('jenis-buku').value = null;
-         return false;">Reset</button>
-                <button href="#" class="search-button" id="search-button-search" type="submit">Cari</button>
+                <button type="button" class="search-button" id="search-button-reset" onclick="window.location.href = '{{ route('peminjamanpage') }}';">Reset</button>
+                <button type="submit" class="search-button" id="search-button-search">Cari</button>
             </div>
         </form>
+
+        <div id="kategori-chip-region">
+            @include('user.partials.kategori-chips', [
+                'kategori_list' => $kategori_list,
+                'selected' => array_values(array_filter((array) request('kategori', []))),
+                'keyword' => trim((string) request('q')),
+                'routeName' => 'peminjamanpage',
+            ])
+        </div>
     </div>
 </div>
 
 <div class="tabel-buku">
     <h3 class="daftar-buku">Daftar Buku</h3>
-    <div class="listing-toolbar">
-        <form action="{{ url('/peminjamanpage') }}" method="get" class="display-flex-between">
-            <label for="pagination">Menampilkan</label>
-            <select name="pagination" id="pagination" onchange="this.form.submit()">
-                <option selected>{{ $datas->perPage() }}</option>
-                <option value="10">10</option>
-                <option value="20">20</option>
-                <option value="50">50</option>
-                <option value="100">100</option>
-            </select>
-            <span>data</span>
-        </form>
-    </div>
 
-    <div class="book-table-wrap">
-        <table class="book-table">
-            <thead>
-                <tr>
-                    <th class="center">No</th>
-                    <th>Judul Buku</th>
-                    <th>No Klasifikasi</th>
-                    <th>Pengarang</th>
-                    <th class="center">Penerbit</th>
-                    <th class="center">Tahun Terbit</th>
-                    <th class="center">Jumlah</th>
-                    <th class="center">Jenis Buku</th>
-                    <th class="center">Pinjam</th>
-                </tr>
-            </thead>
-            <tbody>
-                @php
-                $nomor = $datas->currentPage() * $datas->perPage() - $datas->perPage() + 1;
-                @endphp
-                @foreach ($datas as $data)
-                <tr>
-                    <td class="center" data-label="No">{{ $nomor++ }}</td>
-                    <td data-label="Judul Buku">{{ $data->judul_buku }}</td>
-                    <td data-label="No Klasifikasi">{{ $data->no_klasifikasi }}</td>
-                    <td data-label="Pengarang">{{ $data->nama_pengarang }}</td>
-                    <td class="center" data-label="Penerbit">{{ $data->penerbit }}</td>
-                    <td class="center" data-label="Tahun Terbit">{{ $data->tahun_terbit }}</td>
-                    <td class="center" data-label="Jumlah">{{ $data->jumlah }}</td>
-                    <td class="center" data-label="Jenis Buku">{{ $data->jenis_buku }}</td>
-                    <td class="center" data-label="Pinjam">
-                        <input class="book-checkbox" type="checkbox" id="{{ $data->id }}" name="buku_id[]"
-                            value="{{ $data->id }}" onclick="saveToLocalStorage({{ $data->id }})">
-                    </td>
-                </tr>
-                @endforeach
-            </tbody>
-        </table>
-    </div>
-
-    <div class="bottom-buttons">
-        <button class="tabel-kembali" id="reset-buku-btn" type="button" onclick="bebasku()"
-            style="background-color: var(--paper); border: 1.5px solid var(--line); border-radius: 999px; padding: 11px 26px; font-weight: 600; font-size: 14px; color: var(--text);">
-            Reset Buku
-        </button>
-
-        <div id="bottom-right">
-            <p>Halaman {{ $datas->currentPage() }}/{{ $datas->lastPage() }}</p>
-
-            @if ($datas->currentPage() != 1)
-            <a href="{{ $datas->previousPageUrl() }}">
-                <button id="tabel-sebelumnya" type="button">
-                    🡰 Sebelumnya </button>
-            </a>
-            @endif
-
-            @if ($datas->currentPage() >= 4)
-            <a href="{{ $datas->url(1) }}">
-                <button class="tabel-nomor" type="button">
-                    &lt;&lt;
-                </button>
-            </a>
-            @endif
-
-            @if ($datas->currentPage() == $datas->lastPage() && $datas->lastPage() >= 5)
-            <a href="{{ $datas->url($datas->currentPage() - 4) }}">
-                <button class="tabel-nomor" type="button">{{ $datas->currentPage() - 4 }}</button>
-            </a>
-            <a href="{{ $datas->url($datas->currentPage() - 3) }}">
-                <button class="tabel-nomor" type="button">{{ $datas->currentPage() - 3 }}</button>
-            </a>
-            @elseif ($datas->currentPage() == $datas->lastPage() - 1 && $datas->lastPage() >= 4)
-            <a href="{{ $datas->url($datas->currentPage() - 3) }}">
-                <button class="tabel-nomor" type="button">{{ $datas->currentPage() - 3 }}</button>
-            </a>
-            @endif
-
-            @if ($datas->currentPage() >= 3 || ($datas->currentPage() == $datas->lastPage() && $datas->lastPage() >= 3))
-            <a href="{{ $datas->url($datas->currentPage() - 2) }}">
-                <button class="tabel-nomor" type="button">{{ $datas->currentPage() - 2 }}</button>
-            </a>
-            <a href="{{ $datas->url($datas->currentPage() - 1) }}">
-                <button class="tabel-nomor" type="button">{{ $datas->currentPage() - 1 }}</button>
-            </a>
-            @elseif ($datas->currentPage() == 2 && $datas->lastPage() >= 2)
-            <a href="{{ $datas->url($datas->currentPage() - 1) }}">
-                <button class="tabel-nomor" type="button">{{ $datas->currentPage() - 1 }}</button>
-            </a>
-            @endif
-
-            @if ($datas->lastPage() != 1)
-            <a href="{{ $datas->url($datas->currentPage()) }}">
-                <button class="tabel-nomor" type="button" id="nomor-terpilih">{{ $datas->currentPage() }}</button>
-            </a>
-            @endif
-
-            @if ($datas->currentPage() == $datas->lastPage() - 1 && $datas->lastPage() >= 2)
-            <a href="{{ $datas->url($datas->currentPage() + 1) }}">
-                <button class="tabel-nomor" type="button">{{ $datas->currentPage() + 1 }}</button>
-            </a>
-            @elseif ($datas->currentPage() != $datas->lastPage() && $datas->lastPage() >= 3)
-            <a href="{{ $datas->url($datas->currentPage() + 1) }}">
-                <button class="tabel-nomor" type="button">{{ $datas->currentPage() + 1 }}</button>
-            </a>
-            <a href="{{ $datas->url($datas->currentPage() + 2) }}">
-                <button class="tabel-nomor" type="button">{{ $datas->currentPage() + 2 }}</button>
-            </a>
-            @endif
-
-            @if ($datas->currentPage() == 1 && $datas->lastPage() >= 4)
-            <a href="{{ $datas->url($datas->currentPage() + 3) }}">
-                <button class="tabel-nomor" type="button">{{ $datas->currentPage() + 3 }}</button>
-            </a>
-            <a href="{{ $datas->url($datas->currentPage() + 4) }}">
-                <button class="tabel-nomor" type="button">{{ $datas->currentPage() + 4 }}</button>
-            </a>
-            @elseif ($datas->currentPage() == 2 && $datas->lastPage() >= 3)
-            <a href="{{ $datas->url($datas->currentPage() + 3) }}">
-                <button class="tabel-nomor" type="button">{{ $datas->currentPage() + 3 }}</button>
-            </a>
-            @endif
-
-            @if ($datas->currentPage() <= $datas->lastPage() - 3)
-                <a href="{{ $datas->url($datas->lastPage()) }}">
-                    <button class="tabel-nomor" type="button">&gt;&gt;</button>
-                </a>
-                @endif
-
-                @if ($datas->currentPage() != $datas->lastPage())
-                <a href="{{ $datas->nextPageUrl() }}">
-                    <button id="tabel-selanjutnya" type="button">
-                        Selanjutnya 🡲
-                    </button>
-                </a>
-                @endif
-        </div>
+    <div id="buku-table-region"
+        data-mode="peminjaman"
+        data-search-url="{{ route('peminjamanpage.search') }}"
+        data-page-url="{{ route('peminjamanpage') }}">
+        @include('user.partials.buku-table', [
+            'datas' => $datas,
+            'keyword' => trim((string) request('q')),
+            'mode' => 'peminjaman',
+        ])
     </div>
 </div>
 
@@ -300,13 +152,6 @@
 </form>
 
 <script>
-    document.getElementById("selectform").addEventListener("reset", function(event) {
-        event.preventDefault();
-        window.location.href = '/peminjamanpage';
-    });
-</script>
-
-<script>
     function getSelectedIds() {
         return JSON.parse(localStorage.getItem('selected_ids')) || [];
     }
@@ -360,15 +205,19 @@
         updateSelectedSummary();
     }
 
-    // Saat halaman dimuat: pulihkan checkbox yang sudah dipilih sebelumnya (misal habis pindah halaman/pagination)
-    document.addEventListener('DOMContentLoaded', function () {
+    // Pulihkan checkbox yang sudah dipilih sebelumnya (dipanggil saat load awal DAN
+    // setiap kali tabel diperbarui lewat live search AJAX, supaya centang tidak hilang
+    // saat pindah halaman/filter tanpa reload).
+    function restoreCheckboxSelection() {
         getSelectedIds().forEach(id => {
             const el = document.querySelector(`input[value="${id}"]`);
             if (el) el.checked = true;
         });
         syncHiddenInput();
         updateSelectedSummary();
-    });
+    }
+
+    document.addEventListener('DOMContentLoaded', restoreCheckboxSelection);
 </script>
 
 <script>

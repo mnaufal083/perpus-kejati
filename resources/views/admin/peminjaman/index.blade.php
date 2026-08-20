@@ -78,7 +78,7 @@
                                             </form>
                                             @endif
                                             <form action="{{ route('delete_peminjaman', $bk->id) }}" method="POST" style="display:inline;"
-                                                onsubmit="return confirm('Hapus data peminjaman buku ini?')">
+                                                data-confirm="Hapus data peminjaman buku ini?">
                                                 @csrf
                                                 <button type="submit" class="btn btn-danger btn-icon-sm" title="Hapus"><i class="fa fa-trash"></i></button>
                                             </form>
@@ -112,19 +112,36 @@
                                         <i class="fas fa-print"></i>
                                     </a>
                                     @if (!$semuaKembali)
-                                    <form action="{{ route('update_pengembalian_batch', $kode) }}" method="POST" style="display:inline;"
-                                        onsubmit="return confirm('Tandai semua ({{ $totalBuku }}) buku pada transaksi ini sebagai dikembalikan?')">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button type="submit" class="btn btn-primary">Kembali Semua</button>
-                                    </form>
+                                        @if ($totalBuku > 1)
+                                        {{-- 2+ buku dalam 1 transaksi: kembalikan semua sekaligus.
+                                             Kalau cuma sebagian yang mau dikembalikan, buka "+X buku lainnya"
+                                             di kolom Buku Dipinjam, lalu klik tombol centang per buku di sana. --}}
+                                        <form action="{{ route('update_pengembalian_batch', $kode) }}" method="POST" style="display:inline;"
+                                            data-confirm="Tandai semua ({{ $totalBuku }}) buku pada transaksi ini sebagai dikembalikan?">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit" class="btn btn-primary" title="Tandai semua buku pada transaksi ini sebagai dikembalikan">
+                                                <i class="fas fa-check"></i> Kembali Semua
+                                            </button>
+                                        </form>
+                                        @else
+                                        {{-- Cuma 1 buku dalam transaksi ini: label "Kembali" saja, bukan "Kembali Semua". --}}
+                                        <form action="{{ route('update_pengembalian', $first->id) }}" method="POST" style="display:inline;"
+                                            data-confirm="Tandai buku ini sebagai dikembalikan?">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit" class="btn btn-primary" title="Kembalikan buku ini">
+                                                <i class="fas fa-check"></i> Kembali
+                                            </button>
+                                        </form>
+                                        @endif
                                     @endif
                                     @if ($totalBuku == 1)
                                     @if ($first->status != 'Kembali')
                                     <a href="/edit_peminjaman/{{ $first->id }}" class="btn btn-warning" title="Perpanjang"><i class="fas fa-edit"></i></a>
                                     @endif
                                     <form action="{{ route('delete_peminjaman', $first->id) }}" method="POST" style="display:inline;"
-                                        onsubmit="return confirm('Hapus data peminjaman ini?')">
+                                        data-confirm="Hapus data peminjaman ini?">
                                         @csrf
                                         <button type="submit" class="btn btn-danger" title="Hapus"><i class="fa fa-trash"></i></button>
                                     </form>

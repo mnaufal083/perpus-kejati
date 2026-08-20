@@ -10,40 +10,101 @@ use Illuminate\Support\Facades\DB;
 
 class BukuController extends Controller
 {
+    // Daftar kolom yang boleh dipakai untuk mengurutkan tabel (whitelist supaya aman dari SQL injection
+    // lewat parameter ?sort=... di URL)
+    protected array $sortableColumns = [
+        'judul_buku', 'no_klasifikasi', 'nama_pengarang', 'penerbit',
+        'tahun_terbit', 'jumlah', 'jenis_buku', 'no_rak', 'id',
+    ];
 
-    // Fungsi untuk sisi user
-    public function indexMain(Request $request){
-        $judul_buku = $request->input('judul_buku');
-        $nama_pengarang = $request->input('nama_pengarang');
-        $penerbit = $request->input('penerbit');
-        $tahun_terbit = $request->input('tahun_terbit');
-        $jenis_buku = $request->input('jenis_buku');
+    // Terapkan pengurutan tabel berdasarkan parameter ?sort= & ?direction= pada URL.
+    // Dipakai bersama oleh halaman Beranda, Peminjaman, dan Admin > Koleksi Buku.
+    protected function applySort($query, Request $request, string $defaultSort = 'id', string $defaultDirection = 'desc')
+    {
+        $sort = $request->input('sort', $defaultSort);
+        $direction = strtolower($request->input('direction', $defaultDirection));
 
-        $query = Buku::where('jumlah','>',0);
-        if (!empty($judul_buku)) {
-            $query->where('judul_buku', 'like', '%'.$judul_buku.'%');
+        if (!in_array($sort, $this->sortableColumns, true)) {
+            $sort = $defaultSort;
         }
-        if(!empty($nama_pengarang)){
-            $query->where('nama_pengarang', 'like', '%'.$nama_pengarang.'%');
+        if (!in_array($direction, ['asc', 'desc'], true)) {
+            $direction = $defaultDirection;
         }
-        if(!empty($penerbit)){
-            $query->where('penerbit', 'like', '%'.$penerbit.'%');
-        }
-        if(!empty($tahun_terbit)){
-            $query->where('tahun_terbit', 'like', '%'.$tahun_terbit.'%');
-        }
-        if(!empty($jenis_buku)){
-            $query->where('jenis_buku', 'like', '%'.$jenis_buku.'%');
-        }
-        $page = $request->pagination ?: 10;
-        $datas = $query->paginate($page)->withQueryString();
 
-        // Data tambahan untuk Beranda: daftar kategori (chip filter), buku terbaru, jumlah kategori
-        $kategori_list = Buku::where('jumlah', '>', 0)
+        return $query->orderBy($sort, $direction);
+    }
+
+    // Daftar kolom yang boleh dicari lewat 1 kotak pencarian gabungan (Beranda & Peminjaman).
+    // Mencari 1 keyword sekaligus di judul, pengarang, penerbit, tahun, jenis buku, no rak & no klasifikasi.
+    protected array $searchableColumns = [
+        'judul_buku', 'nama_pengarang', 'penerbit', 'tahun_terbit',
+        'jenis_buku', 'no_rak', 'no_klasifikasi',
+    ];
+
+    // Terapkan pencarian 1 kotak (keyword) ke banyak kolom sekaligus.
+    protected function applySearch($query, Request $request, string $field = 'q')
+    {
+        $keyword = trim((string) $request->input($field));
+
+        if ($keyword === '') {
+            return $query;
+        }
+
+        return $query->where(function ($q) use ($keyword) {
+            foreach ($this->searchableColumns as $column) {
+                $q->orWhere($column, 'like', '%'.$keyword.'%');
+            }
+        });
+    }
+
+    // Terapkan filter kategori (bisa pilih lebih dari 1 kategori sekaligus, digabung dengan kata kunci di atas).
+    protected function applyKategoriFilter($query, Request $request, string $field = 'kategori')
+    {
+        $selected = (array) $request->input($field, []);
+        $selected = array_values(array_filter(array_map('trim', $selected), fn ($k) => $k !== ''));
+
+        if (!empty($selected)) {
+            $query->whereIn('jenis_buku', $selected);
+        }
+
+        return $query;
+    }
+
+    // Query buku tersedia (jumlah > 0) dengan pencarian + filter kategori + urutan diterapkan sekaligus.
+    // Dipakai bersama oleh halaman Beranda & Peminjaman, baik saat render halaman penuh maupun saat AJAX live search.
+    protected function filteredBukuQuery(Request $request)
+    {
+        $query = Buku::where('jumlah', '>', 0);
+        $this->applySearch($query, $request);
+        $this->applyKategoriFilter($query, $request);
+        $this->applySort($query, $request);
+
+        return $query;
+    }
+
+    // Daftar kategori (jenis_buku) yang tersedia untuk dijadikan chip filter, dipakai bersama oleh Beranda & Peminjaman.
+    // Kategori kosong/blank (data buku yang belum diisi jenis bukunya) sengaja dibuang dari daftar,
+    // supaya tidak muncul sebagai chip kosong tanpa label di UI.
+    protected function kategoriList()
+    {
+        return Buku::where('jumlah', '>', 0)
+            ->whereNotNull('jenis_buku')
+            ->where('jenis_buku', '!=', '')
             ->select('jenis_buku')
             ->distinct()
             ->orderBy('jenis_buku')
             ->pluck('jenis_buku');
+    }
+
+    // Fungsi untuk sisi user
+    public function indexMain(Request $request){
+        $page = $request->pagination ?: 10;
+        $datas = $this->filteredBukuQuery($request)->paginate($page)->withQueryString();
+        // Pastikan link pagination selalu mengarah ke /mainpage yang "cantik",
+        // meski partial tabel ini bisa juga dirender dari endpoint AJAX /mainpage/search.
+        $datas->setPath(route('mainpage', [], false));
+
+        $kategori_list = $this->kategoriList();
 
         $buku_terbaru = Buku::where('jumlah', '>', 0)
             ->orderBy('id', 'desc')
@@ -59,42 +120,70 @@ class BukuController extends Controller
     }
 
     public function indexPeminjaman(Request $request){
-
-        $judul_buku = $request->input('judul_buku');
-        $nama_pengarang = $request->input('nama_pengarang');
-        $penerbit = $request->input('penerbit');
-        $tahun_terbit = $request->input('tahun_terbit');
-        $jenis_buku = $request->input('jenis_buku');
-
-        // $selectedIds = json_decode(localStorage.getItem('selected_ids'));
-        // $selectedIds = json_decode($request->session()->get('selected_ids'));
-        // $books = Book::whereIn('id', $selectedIds)->orderBy('id', 'ASC')->get();
-        // $selectedIds = json_decode(request()->input('selected_ids'));
-        // dd($selectedIds);
-        $query = Buku::where('jumlah','>',0);
-        
-        if (!empty($judul_buku)) {
-            $query->where('judul_buku', 'like', '%'.$judul_buku.'%');
-        }
-        if(!empty($nama_pengarang)){
-            $query->where('nama_pengarang', 'like', '%'.$nama_pengarang.'%');
-        }
-        if(!empty($penerbit)){
-            $query->where('penerbit', 'like', '%'.$penerbit.'%');
-        }
-        if(!empty($tahun_terbit)){
-            $query->where('tahun_terbit', 'like', '%'.$tahun_terbit.'%');
-        }
-        if(!empty($jenis_buku)){
-            $query->where('jenis_buku', 'like', '%'.$jenis_buku.'%');
-        }
-
         $page = $request->pagination ?: 10;
-        $datas = $query->paginate($page)->withQueryString();
-        return view('user.peminjamanpage', ['datas'=> $datas]);
+        $datas = $this->filteredBukuQuery($request)->paginate($page)->withQueryString();
+        $datas->setPath(route('peminjamanpage', [], false));
+
+        return view('user.peminjamanpage', [
+            'datas' => $datas,
+            'kategori_list' => $this->kategoriList(),
+        ]);
     }
 
-    public function indexBuku(Request $request){
+    // Endpoint AJAX (live search) untuk Beranda. Dipanggil lewat fetch() dari JS
+    // setiap kali user mengetik kata kunci / klik chip kategori / ganti halaman & urutan,
+    // supaya tabel diperbarui tanpa reload seluruh halaman.
+    public function searchMain(Request $request){
+        $page = $request->pagination ?: 10;
+        $datas = $this->filteredBukuQuery($request)->paginate($page)->withQueryString();
+        $datas->setPath(route('mainpage', [], false));
+
+        $keyword = trim((string) $request->input('q'));
+
+        return response()->json([
+            'table' => view('user.partials.buku-table', [
+                'datas' => $datas,
+                'keyword' => $keyword,
+                'mode' => 'mainpage',
+            ])->render(),
+            'kategoriChips' => view('user.partials.kategori-chips', [
+                'kategori_list' => $this->kategoriList(),
+                'selected' => array_values(array_filter((array) $request->input('kategori', []))),
+                'keyword' => $keyword,
+                'routeName' => 'mainpage',
+            ])->render(),
+            'total' => $datas->total(),
+        ]);
+    }
+
+    // Endpoint AJAX (live search) untuk halaman Peminjaman. Sama seperti searchMain() di atas.
+    public function searchPeminjaman(Request $request){
+        $page = $request->pagination ?: 10;
+        $datas = $this->filteredBukuQuery($request)->paginate($page)->withQueryString();
+        $datas->setPath(route('peminjamanpage', [], false));
+
+        $keyword = trim((string) $request->input('q'));
+
+        return response()->json([
+            'table' => view('user.partials.buku-table', [
+                'datas' => $datas,
+                'keyword' => $keyword,
+                'mode' => 'peminjaman',
+            ])->render(),
+            'kategoriChips' => view('user.partials.kategori-chips', [
+                'kategori_list' => $this->kategoriList(),
+                'selected' => array_values(array_filter((array) $request->input('kategori', []))),
+                'keyword' => $keyword,
+                'routeName' => 'peminjamanpage',
+            ])->render(),
+            'total' => $datas->total(),
+        ]);
+    }
+
+    // Query buku sisi admin (Koleksi Buku): cari + urutan, TANPA filter jumlah>0
+    // (admin perlu tetap melihat buku yang stoknya habis juga).
+    protected function adminBukuQuery(Request $request)
+    {
         $query = Buku::query();
 
         if ($request->filled('cari')) {
@@ -107,10 +196,36 @@ class BukuController extends Controller
             });
         }
 
+        $this->applySort($query, $request);
+
+        return $query;
+    }
+
+    public function indexBuku(Request $request){
         $page = $request->pagination ?: 25;
-        $books = $query->orderBy('id', 'desc')->paginate($page)->withQueryString();
+        $books = $this->adminBukuQuery($request)->paginate($page)->withQueryString();
+        // Supaya link pagination/urutkan selalu mengarah ke /data_buku, baik saat halaman
+        // penuh maupun saat partial ini dirender dari endpoint AJAX /data_buku/search.
+        $books->setPath(route('data_buku', [], false));
 
         return view('admin.buku.index', ['books' => $books]);
+    }
+
+    // Endpoint AJAX (live search) untuk dashboard admin - Koleksi Buku.
+    // Sama seperti searchMain()/searchPeminjaman() di sisi user: dipanggil fetch() dari JS
+    // supaya cari, urutkan, ganti halaman, dan ganti jumlah data per halaman tidak reload halaman.
+    public function searchAdminBuku(Request $request){
+        $page = $request->pagination ?: 25;
+        $books = $this->adminBukuQuery($request)->paginate($page)->withQueryString();
+        $books->setPath(route('data_buku', [], false));
+
+        return response()->json([
+            'table' => view('admin.buku.partials.buku-table', [
+                'books' => $books,
+                'keyword' => trim((string) $request->input('cari')),
+            ])->render(),
+            'total' => $books->total(),
+        ]);
     }
 
     // Data table dengan server-side

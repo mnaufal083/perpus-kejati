@@ -216,11 +216,43 @@
             border-radius: var(--radius-sm);
             padding: 8px 14px;
             font-size: 13.5px;
+            width: 100%;
         }
 
         .admin-search-input:focus {
             outline: none;
             border-color: var(--gold);
+        }
+
+        .admin-search-input-wrap {
+            position: relative;
+            flex: 1;
+            max-width: 420px;
+        }
+
+        .admin-search-spinner {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            width: 15px;
+            height: 15px;
+            margin-top: -7.5px;
+            border: 2px solid var(--line);
+            border-top-color: var(--gold);
+            border-radius: 50%;
+            animation: admin-search-spin .7s linear infinite;
+        }
+
+        @keyframes admin-search-spin {
+            to { transform: rotate(360deg); }
+        }
+
+        mark.search-highlight {
+            background: rgba(184, 135, 59, .28);
+            color: inherit;
+            padding: 0 2px;
+            border-radius: 3px;
+            font-weight: 700;
         }
 
         .admin-table-toolbar {
@@ -473,6 +505,32 @@
         </div>
     </div>
 
+    {{--
+        Modal konfirmasi generik, dipakai untuk MENGGANTI popup bawaan browser (window.confirm)
+        yang tampilannya polos & terkesan "template", supaya konsisten dengan tampilan modal
+        konfirmasi hapus yang sudah ada di halaman Koleksi Buku.
+
+        Cara pakai di form manapun di halaman admin: cukup tambahkan atribut
+        `data-confirm="Pertanyaan konfirmasinya?"` pada <form>, TANPA `onsubmit="return confirm(...)"`
+        lagi. Script di bawah otomatis menangkap submit form itu, menampilkan modal ini,
+        dan baru submit form yang sebenarnya kalau tombol "Ya" diklik.
+    --}}
+    <div class="modal fade" id="genericConfirmModal" tabindex="-1" aria-labelledby="genericConfirmModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="genericConfirmModalLabel">Konfirmasi</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body" id="genericConfirmModalBody">Apakah Anda yakin?</div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-primary" id="genericConfirmModalOk">Ya, Lanjutkan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Bootstrap core JavaScript-->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"
         integrity="sha384-MrcW6ZMFYlzcLA8Nl+NtUVF0sA7MsXsP1UyJoMp4YLEuNSfAP+JcXn/tWtIaxVXM" crossorigin="anonymous">
@@ -495,6 +553,173 @@
                 }
             });
         });
+    </script>
+
+    {{--
+        Handler global untuk modal konfirmasi generik di atas (menggantikan window.confirm bawaan browser).
+        Dipasang di layout bersama supaya berlaku untuk SEMUA form ber-atribut data-confirm
+        di halaman admin manapun, bukan cuma satu halaman.
+    --}}
+    <script>
+    (function () {
+        const modalEl = document.getElementById('genericConfirmModal');
+        if (!modalEl || typeof bootstrap === 'undefined') return;
+
+        const modal = new bootstrap.Modal(modalEl);
+        const bodyEl = document.getElementById('genericConfirmModalBody');
+        const okBtn = document.getElementById('genericConfirmModalOk');
+        let pendingForm = null;
+
+        document.addEventListener('submit', function (e) {
+            const form = e.target;
+            if (!(form instanceof HTMLFormElement)) return;
+            const message = form.dataset.confirm;
+            if (!message) return;
+
+            if (form.dataset.confirmed === '1') {
+                // Sudah dikonfirmasi lewat modal (submit ke-2, dipicu tombol "Ya"), biarkan jalan normal.
+                delete form.dataset.confirmed;
+                return;
+            }
+
+            e.preventDefault();
+            pendingForm = form;
+            bodyEl.textContent = message;
+            modal.show();
+        });
+
+        okBtn.addEventListener('click', function () {
+            modal.hide();
+            if (pendingForm) {
+                pendingForm.dataset.confirmed = '1';
+                if (pendingForm.requestSubmit) {
+                    pendingForm.requestSubmit();
+                } else {
+                    pendingForm.submit();
+                }
+                pendingForm = null;
+            }
+        });
+    })();
+    </script>
+
+    {{--
+        Live search (AJAX + debounce) untuk dashboard admin - Koleksi Buku.
+        Sama seperti sisi user (lihat resources/views/user/navtop.blade.php):
+        mengetik kata kunci, klik header kolom (urutkan), klik nomor halaman/tombol
+        pagination Bootstrap, dan ganti jumlah data per halaman semuanya lewat fetch(),
+        tanpa reload seluruh halaman. Script ini otomatis nonaktif sendiri kalau elemen
+        #admin-buku-table-region tidak ada di halaman (aman dipasang di layout bersama).
+    --}}
+    <script>
+    (function () {
+        const region = document.getElementById('admin-buku-table-region');
+        if (!region) return;
+
+        const searchUrl = region.dataset.searchUrl;
+        const pageUrl = region.dataset.pageUrl;
+        const keywordInput = document.getElementById('admin-keyword-buku');
+        const spinner = document.getElementById('admin-search-spinner');
+        const searchForm = document.querySelector('[data-live-search-form]');
+
+        let debounceTimer = null;
+        let activeFetchController = null;
+
+        function showSpinner(show) {
+            if (spinner) spinner.hidden = !show;
+        }
+
+        function currentParams() {
+            return new URLSearchParams(location.search);
+        }
+
+        function paramsFromKeyword() {
+            const params = currentParams();
+            const cari = keywordInput ? keywordInput.value.trim() : '';
+            if (cari) {
+                params.set('cari', cari);
+            } else {
+                params.delete('cari');
+            }
+            return params;
+        }
+
+        function bindTableLinks() {
+            // Intercept link urutkan (header tabel) & link pagination Bootstrap saja,
+            // bukan tombol "Edit"/"Hapus" di kolom Aksi.
+            const interceptable = region.querySelectorAll('.admin-table-wrap a[href], .admin-pagination-wrap a[href]');
+            interceptable.forEach(function (link) {
+                link.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    const url = new URL(link.getAttribute('href'), location.origin);
+                    // resetPage=false: href pagination/sort ini sudah membawa nomor halaman yang benar
+                    runSearch(url.searchParams, false);
+                });
+            });
+
+            const pageSizeForm = region.querySelector('[data-live-pagesize-form]');
+            if (pageSizeForm) {
+                pageSizeForm.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    const params = new URLSearchParams(new FormData(pageSizeForm));
+                    runSearch(params);
+                });
+            }
+        }
+
+        function runSearch(params, resetPage) {
+            params = new URLSearchParams(params);
+            if (resetPage !== false) {
+                params.delete('page');
+            }
+
+            if (activeFetchController) {
+                activeFetchController.abort();
+            }
+            activeFetchController = new AbortController();
+
+            showSpinner(true);
+
+            fetch(searchUrl + '?' + params.toString(), {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                signal: activeFetchController.signal,
+            })
+                .then(function (res) { return res.json(); })
+                .then(function (data) {
+                    region.innerHTML = data.table;
+                    const qs = params.toString();
+                    history.pushState(null, '', pageUrl + (qs ? '?' + qs : ''));
+                    bindTableLinks();
+                })
+                .catch(function (err) {
+                    if (err && err.name === 'AbortError') return;
+                    const qs = params.toString();
+                    location.href = pageUrl + (qs ? '?' + qs : '');
+                })
+                .finally(function () {
+                    showSpinner(false);
+                });
+        }
+
+        if (keywordInput) {
+            keywordInput.addEventListener('input', function () {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(function () {
+                    runSearch(paramsFromKeyword());
+                }, 400);
+            });
+        }
+
+        if (searchForm) {
+            searchForm.addEventListener('submit', function (e) {
+                e.preventDefault();
+                clearTimeout(debounceTimer);
+                runSearch(paramsFromKeyword());
+            });
+        }
+
+        bindTableLinks();
+    })();
     </script>
 </body>
 

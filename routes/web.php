@@ -26,6 +26,9 @@ use App\Http\Controllers\PeminjamanController;
 Route::get('/', [BukuController::class, 'indexMain'])->name('mainpage');
 Route::get('/mainpage', [BukuController::class, 'indexMain'])->name('mainpage'); 
 Route::get('/peminjamanpage', [BukuController::class, 'indexPeminjaman'])->name('peminjamanpage'); 
+// Endpoint AJAX untuk live search (dipanggil lewat fetch() dari JS, tanpa reload halaman)
+Route::get('/mainpage/search', [BukuController::class, 'searchMain'])->name('mainpage.search');
+Route::get('/peminjamanpage/search', [BukuController::class, 'searchPeminjaman'])->name('peminjamanpage.search');
 Route::post('/pinjam', [PeminjamanController::class, 'store_peminjaman'])->name('store_peminjaman');  
 Route::get('/peminjaman/sukses/{ids}', [PeminjamanController::class, 'sukses_peminjaman'])->name('peminjaman_sukses');
 Route::get('/peminjaman/invoice/{ids}', [PeminjamanController::class, 'invoice'])->name('peminjaman_invoice');
@@ -38,6 +41,8 @@ Auth::routes(['register' => false]);
 Route::middleware(['auth'])->group(function(){
     // Routing untuk crud buku - sisi admin
     Route::get('/data_buku', [BukuController::class, 'indexBuku'])->name('data_buku');
+    // Endpoint AJAX untuk live search di dashboard admin (Koleksi Buku), tanpa reload halaman
+    Route::get('/data_buku/search', [BukuController::class, 'searchAdminBuku'])->name('data_buku.search');
     Route::get('/create_buku', [BukuController::class, 'create_buku'])->name('create_buku'); 
     Route::post('/store_buku', [BukuController::class, 'store_buku'])->name('store_buku'); 
     Route::get('edit_buku/{id}', [BukuController::class, 'edit_buku'])->name('edit_buku');

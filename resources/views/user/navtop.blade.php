@@ -320,6 +320,68 @@
             background: #fff;
         }
 
+        /* ===== Kotak pencarian tunggal (gabungan) ===== */
+        .search-fields-single {
+            flex-wrap: nowrap;
+        }
+
+        .searches-full {
+            flex: 1 1 100%;
+            min-width: 100%;
+        }
+
+        .search-field-icon-wrap {
+            position: relative;
+        }
+
+        .search-field-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 20px;
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+
+        .search-field-lg {
+            height: 46px;
+            padding-left: 40px;
+            font-size: 15px;
+        }
+
+        .search-field-spinner {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            width: 16px;
+            height: 16px;
+            margin-top: -8px;
+            border: 2px solid var(--line);
+            border-top-color: var(--gold);
+            border-radius: 50%;
+            animation: search-spin .7s linear infinite;
+        }
+
+        @keyframes search-spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Kata kunci yang cocok, disorot di hasil pencarian */
+        mark.search-highlight {
+            background: rgba(184, 135, 59, .28);
+            color: inherit;
+            padding: 0 2px;
+            border-radius: 3px;
+            font-weight: 700;
+        }
+
+        .empty-result {
+            padding: 28px 12px !important;
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
         .search-buttons {
             display: flex;
             justify-content: flex-end;
@@ -370,7 +432,9 @@
         }
 
         .kategori-chip {
-            display: inline-block;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
             padding: 5px 14px;
             border-radius: 999px;
             border: 1.5px solid var(--line);
@@ -379,14 +443,41 @@
             color: var(--text);
             background: var(--paper);
             transition: all .15s ease;
+            cursor: pointer;
         }
 
         .kategori-chip:hover { border-color: var(--gold); color: var(--ink); }
 
+        .kategori-chip-check {
+            font-size: 14px !important;
+            line-height: 1;
+        }
+
+        /* Kategori dipilih user secara eksplisit (bisa lebih dari satu -> filter kombinasi) */
         .kategori-chip.active {
             background: var(--ink);
             border-color: var(--ink);
             color: #fff;
+        }
+
+        /* Kategori yang "disarankan" otomatis karena cocok dengan kata kunci yang sedang diketik,
+           tapi belum diklik/dipilih user secara eksplisit. */
+        .kategori-chip.suggested {
+            border-color: var(--gold);
+            border-style: dashed;
+            background: #FBF0DC;
+            color: var(--ink);
+        }
+
+        .kategori-chip-clear {
+            background: transparent;
+            border-style: dashed;
+            color: var(--text-muted);
+        }
+
+        .kategori-chip-clear:hover {
+            border-color: #C0392B;
+            color: #C0392B;
         }
 
         /* ===== Stat row & Buku Terbaru (Beranda) ===== */
@@ -568,6 +659,22 @@
         .book-table tbody tr:last-child td { border-bottom: none; }
         .book-table tbody tr:hover { background: #FBF7EE; }
         .book-table td.center, .book-table th.center { text-align: center; }
+
+        .sort-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            color: var(--text-muted);
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .sort-link:hover { color: var(--ink); }
+        .sort-link.active { color: var(--gold-dark); }
+        .sort-link .sort-icon {
+            font-size: 10px;
+            opacity: .7;
+        }
+        .sort-link.active .sort-icon { opacity: 1; }
 
         /* Mobile card fallback */
         @media (max-width: 760px) {
@@ -1127,6 +1234,186 @@
                 dd.classList.remove('open');
             }
         });
+    </script>
+
+    {{--
+        Live search (AJAX + debounce) untuk halaman Beranda & Peminjaman.
+        Script ini hanya aktif kalau elemen #buku-table-region ada di halaman
+        (aman dipasang di layout bersama karena halaman lain, seperti FAQ, tidak
+        punya elemen ini sama sekali).
+
+        Yang dilakukan:
+        1. Mengetik di kotak pencarian -> fetch ulang tabel setelah 400ms jeda (debounce),
+           tanpa reload halaman.
+        2. Klik chip kategori -> toggle pilih/batal (multi kategori sekaligus),
+           digabung dengan kata kunci yang sedang aktif, lalu fetch ulang.
+        3. Klik link urutkan (header tabel) & pagination -> tetap lewat AJAX juga,
+           supaya seluruh interaksi tabel tidak reload halaman.
+        4. URL browser diperbarui (history.pushState) supaya hasil pencarian tetap
+           bisa di-bookmark / dibagikan / kembali lewat tombol back, dan tetap
+           berfungsi normal (fallback reload biasa) kalau JS gagal atau dimatikan.
+    --}}
+    <script>
+    (function () {
+        const region = document.getElementById('buku-table-region');
+        if (!region) return;
+
+        const searchUrl = region.dataset.searchUrl;
+        const pageUrl = region.dataset.pageUrl;
+        const chipRegion = document.getElementById('kategori-chip-region');
+        const keywordInput = document.getElementById('keyword-buku');
+        const spinner = document.getElementById('search-spinner');
+        const searchForm = document.querySelector('[data-live-search-form]');
+
+        let debounceTimer = null;
+        let activeFetchController = null;
+
+        function showSpinner(show) {
+            if (spinner) spinner.hidden = !show;
+        }
+
+        function currentParams() {
+            return new URLSearchParams(location.search);
+        }
+
+        function getSelectedKategori() {
+            if (!chipRegion) return [];
+            return Array.from(chipRegion.querySelectorAll('.kategori-chip[data-selected="1"]'))
+                .map(function (el) { return el.dataset.kategori; })
+                .filter(Boolean);
+        }
+
+        function paramsFromKeywordAndChips() {
+            const params = currentParams();
+            const q = keywordInput ? keywordInput.value.trim() : '';
+            if (q) {
+                params.set('q', q);
+            } else {
+                params.delete('q');
+            }
+            params.delete('kategori[]');
+            getSelectedKategori().forEach(function (k) {
+                params.append('kategori[]', k);
+            });
+            return params;
+        }
+
+        function bindChipClicks() {
+            if (!chipRegion) return;
+            chipRegion.querySelectorAll('a.kategori-chip').forEach(function (chip) {
+                chip.addEventListener('click', function (e) {
+                    e.preventDefault();
+
+                    if (chip.dataset.clearKategori === '1') {
+                        const params = currentParams();
+                        params.delete('kategori[]');
+                        runSearch(params);
+                        return;
+                    }
+
+                    const wasSelected = chip.dataset.selected === '1';
+                    chip.dataset.selected = wasSelected ? '0' : '1';
+                    chip.classList.toggle('active', !wasSelected);
+                    chip.classList.remove('suggested');
+                    runSearch(paramsFromKeywordAndChips());
+                });
+            });
+        }
+
+        function bindTableLinks() {
+            // Sengaja HANYA meng-intercept link sort (header tabel) & link pagination,
+            // BUKAN semua <a> di dalam region — supaya tombol navigasi "Peminjaman Buku" (Beranda)
+            // dan "Reset Buku" (Peminjaman) tetap jalan normal, tidak ikut ter-AJAX-kan.
+            const interceptable = region.querySelectorAll('.book-table-wrap a[href], #bottom-right a[href]');
+            interceptable.forEach(function (link) {
+                link.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    const url = new URL(link.getAttribute('href'), location.origin);
+                    // resetPage = false: link pagination/sort ini SUDAH membawa nomor halaman
+                    // (atau sengaja tanpa halaman untuk sort) yang benar di query-nya sendiri,
+                    // jadi jangan dihapus lagi di sini — itu penyebab bug "selalu balik ke halaman 1".
+                    runSearch(url.searchParams, false);
+                });
+            });
+
+            const pageSizeForm = region.querySelector('[data-live-pagesize-form]');
+            if (pageSizeForm) {
+                pageSizeForm.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    const params = new URLSearchParams(new FormData(pageSizeForm));
+                    runSearch(params);
+                });
+            }
+        }
+
+        function runSearch(params, resetPage) {
+            params = new URLSearchParams(params);
+            // Default: reset ke halaman 1 setiap kali filter berubah (kata kunci/kategori/jumlah-per-halaman).
+            // Hanya dilewati (resetPage === false) saat klik link pagination/sort yang query-nya
+            // sudah membawa nomor halaman yang tepat.
+            if (resetPage !== false) {
+                params.delete('page');
+            }
+
+            if (activeFetchController) {
+                activeFetchController.abort();
+            }
+            activeFetchController = new AbortController();
+
+            showSpinner(true);
+
+            fetch(searchUrl + '?' + params.toString(), {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                signal: activeFetchController.signal,
+            })
+                .then(function (res) { return res.json(); })
+                .then(function (data) {
+                    region.innerHTML = data.table;
+                    if (chipRegion && typeof data.kategoriChips === 'string') {
+                        chipRegion.innerHTML = data.kategoriChips;
+                    }
+
+                    const qs = params.toString();
+                    history.pushState(null, '', pageUrl + (qs ? '?' + qs : ''));
+
+                    bindTableLinks();
+                    bindChipClicks();
+
+                    if (typeof restoreCheckboxSelection === 'function') {
+                        restoreCheckboxSelection();
+                    }
+                })
+                .catch(function (err) {
+                    if (err && err.name === 'AbortError') return;
+                    // Fallback: kalau AJAX gagal (mis. jaringan putus), tetap jalan lewat reload biasa
+                    const qs = params.toString();
+                    location.href = pageUrl + (qs ? '?' + qs : '');
+                })
+                .finally(function () {
+                    showSpinner(false);
+                });
+        }
+
+        if (keywordInput) {
+            keywordInput.addEventListener('input', function () {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(function () {
+                    runSearch(paramsFromKeywordAndChips());
+                }, 400);
+            });
+        }
+
+        if (searchForm) {
+            searchForm.addEventListener('submit', function (e) {
+                e.preventDefault();
+                clearTimeout(debounceTimer);
+                runSearch(paramsFromKeywordAndChips());
+            });
+        }
+
+        bindChipClicks();
+        bindTableLinks();
+    })();
     </script>
 </body>
 </html>
